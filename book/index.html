@@ -232,7 +232,7 @@ function renderPrice(){
    t.r.map(r=>'<tr><td>R'+r[0]+'</td><td>'+r[5]+'</td><td>'+r[6]+'</td></tr>').join('')+'</table></div>';
  h+='<div class="pcard"><h3>Окремі послуги</h3><table class="pt"><tr><th>Диск</th><th>Зняти й поставити колеса</th><th>Монтаж / демонтаж шин</th><th>Баланс. (колеса привезли)</th><th>Баланс. зі зняттям</th></tr>'+
    t.r.map(r=>'<tr><td>R'+r[0]+'</td><td>'+r[1]+'</td><td>'+r[2]+'</td><td>'+r[3]+'</td><td>'+r[4]+'</td></tr>').join('')+'</table></div>';
- h+='<div class="pcard"><h3>Зберігання (пів року)</h3><div class="ex"><span>Шини</span><b>1000 грн</b></div><div class="ex"><span>Шини з дисками</span><b>1500 грн</b></div></div>';
+ h+='<div class="pcard"><h3>Зберігання (пів року)</h3><div class="ex"><span>Шини</span><b>1500 грн</b></div><div class="ex"><span>Шини з дисками</span><b>2000 грн</b></div></div>';
  h+='<div class="pcard"><h3>Додатково</h3>'+PEX.map(x=>'<div class="ex"><span>'+x[0]+'</span><b>'+x[1]+'</b></div>').join('')+'</div>';
  pb.innerHTML=h;
  pb.querySelectorAll('[data-pt]').forEach(b=>b.onclick=()=>{PT=+b.dataset.pt;renderPrice();});
