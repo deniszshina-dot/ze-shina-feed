@@ -84,6 +84,8 @@ a{color:var(--acc)}
 .slot{padding:12px 0;min-height:66px}.slot b{font-size:18px}.slot span{font-size:14px}
 .sel{background:var(--acc)!important;border-color:var(--acc)!important;color:var(--ink)!important}
 .off{background:#15171A!important;color:#5B6068!important;cursor:not-allowed}
+.day.full{background:#1C1517;border-color:#3A2427;color:#8C7377}.day.full .fl{color:#F87171;opacity:1!important;font-weight:700}.day.full.sel{background:#4A2629!important;border-color:#F87171!important;color:#FFD9D9!important}.day.full.sel .fl{color:#FFD9D9}
+.fullcard{border-radius:14px;background:#221A1B;border:1px solid #4A2C2F;color:#E9CFCF;padding:14px;font-size:16px;line-height:1.45;display:flex;flex-direction:column;gap:10px;animation:fadeUp .25s ease-out}.fullcard b{color:#F8A1A1}.fullcard .btn{background:var(--acc);border-color:var(--acc);color:var(--ink)}
 label{display:flex;flex-direction:column;gap:6px;font-size:15px;color:var(--mut)}
 input{height:48px;border-radius:12px;border:1px solid #2E333A;background:var(--card);color:var(--tx);padding:0 14px;font-size:18px;font-family:inherit}
 .err{font-size:15px;color:#F87171;min-height:0}
@@ -262,6 +264,7 @@ function cancelMine(btn){const o=ls('zb');if(!o)return;
 showMine();
 const SL={};
 function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function dTxt(d){return DOW[d.getDay()].toLowerCase()+', '+d.getDate()+' '+MON[d.getMonth()];}
 function whenTxt(){const d=days[S.day];return DOW[d.getDay()]+', '+d.getDate()+' '+MON[d.getMonth()]+(S.time?' о '+S.time:'');}
 const CYR={'А':'A','В':'B','Е':'E','І':'I','К':'K','М':'M','Н':'H','О':'O','Р':'P','С':'C','Т':'T','Х':'X','Й':'Y'};
 function normPlate(v){return v.toUpperCase().split('').map(c=>CYR[c]||c).join('').replace(/[^A-Z0-9]/g,'');}
@@ -307,14 +310,20 @@ function render(){
   b.insertAdjacentHTML('beforeend','<div class="mon"><span>'+MONN[cur.getMonth()]+' '+cur.getFullYear()+'</span><label class="pick">📅 Інша дата<input type="date" id="dpick"></label></div>');
   const dp=$('#dpick');
   dp.min=iso(days[0]);dp.max=iso(days[days.length-1]);dp.value=iso(cur);
-  dp.onchange=()=>{const i=days.findIndex(d=>iso(d)===dp.value);if(i<0)return;if(days[i].getDay()===0){$('#hint').textContent='Неділя — вихідний, оберіть інший день';dp.value=iso(cur);return;}if(isFull(days[i])){$('#hint').textContent='На цей день вільних місць немає, оберіть інший';dp.value=iso(cur);return;}S.day=i;S.time=null;render();};
+  dp.onchange=()=>{const i=days.findIndex(d=>iso(d)===dp.value);if(i<0)return;if(days[i].getDay()===0){$('#hint').textContent='Неділя — вихідний, оберіть інший день';dp.value=iso(cur);return;}S.picked=true;S.skipFrom=null;S.day=i;S.time=null;render();};
   const dd=document.createElement('div');dd.className='days';
-  days.forEach((d,i)=>{const closed=d.getDay()===0,full=!closed&&isFull(d);const el=document.createElement('button');el.type='button';el.className='day'+(S.day===i?' sel':'')+(closed||full?' off':'');
-   el.innerHTML='<span>'+DOW[d.getDay()]+'</span><b>'+d.getDate()+'</b><span style="font-size:13px;opacity:.7">'+(full?'зайнято':MONS[d.getMonth()])+'</span>';el.disabled=closed||full;el.onclick=()=>{S.day=i;S.time=null;render();};dd.appendChild(el);});
+  days.forEach((d,i)=>{const closed=d.getDay()===0,full=!closed&&isFull(d);const el=document.createElement('button');el.type='button';el.className='day'+(S.day===i?' sel':'')+(closed?' off':'')+(full?' full':'');
+   el.innerHTML='<span>'+DOW[d.getDay()]+'</span><b>'+d.getDate()+'</b><span class="'+(full?'fl':'')+'" style="font-size:13px;opacity:.7">'+(full?'зайнято':MONS[d.getMonth()])+'</span>';el.disabled=closed;el.onclick=()=>{S.picked=true;S.skipFrom=null;S.day=i;S.time=null;render();};dd.appendChild(el);});
   b.appendChild(dd);
   const se=dd.children[S.day];if(se)dd.scrollLeft=Math.max(0,se.offsetLeft-dd.offsetLeft-58);
   if(days[S.day].getDay()===0){S.day=Math.min(days.length-1,S.day+1);return render();}
-  if(isFull(days[S.day])){const k=days.findIndex((d,i)=>i>S.day&&!isFull(d));if(k>=0){S.day=k;S.time=null;return render();}}
+  if(isFull(days[S.day])&&!S.picked){const k=days.findIndex((d,i)=>i>S.day&&!isFull(d));if(k>=0){S.skipFrom=S.day;S.day=k;S.time=null;return render();}}
+  if(S.skipFrom!=null&&S.skipFrom<S.day){const fd=days.slice(S.skipFrom,S.day).filter(d=>d.getDay()!==0);if(fd.length)b.insertBefore(Object.assign(document.createElement('div'),{className:'hit info',innerHTML:(fd.length===1?'На '+dTxt(fd[0])+' вільних місць уже немає.':'На найближчі дні ('+dTxt(fd[0])+' – '+dTxt(fd[fd.length-1])+') вільних місць уже немає.')+'<br>Показуємо найближчий вільний день — <b style="color:#F2F2F0">'+dTxt(days[S.day])+'</b>.'}),dd);}
+  if(isFull(days[S.day])){const k=days.findIndex((d,i)=>i>S.day&&!isFull(d));const ymd0=iso(days[S.day]);const fc=document.createElement('div');fc.className='fullcard';
+   fc.innerHTML='<div><b>'+dTxt(days[S.day])+' — усі місця зайняті</b><br>Сайт працює, просто на цей день уже всі записані.'+(k>=0?' Найближчий вільний день — '+dTxt(days[k])+'.':'')+'</div>';
+   if(k>=0){const fb=document.createElement('button');fb.type='button';fb.className='btn';fb.textContent='Обрати '+dTxt(days[k]);fb.onclick=()=>{S.day=k;S.time=null;render();};fc.appendChild(fb);}
+   if(BOT)fc.insertAdjacentHTML('beforeend','<a class="tg" target="_blank" rel="noopener" href="https://t.me/'+BOT+'?start=w'+ymd0.replace(/-/g,'')+'">🔔 Повідомити, якщо звільниться місце</a>');
+   b.appendChild(fc);$('#hint').textContent='Оберіть інший день';$('#next').textContent='ДАЛІ';$('#next').disabled=true;flash();return;}
   const sat=days[S.day].getDay()===6;
   b.insertAdjacentHTML('beforeend','<div class="row small"><span>2 машини на годину</span><span>'+(sat?'субота: останній запис 14:00':'неділя — вихідний')+'</span></div>');
   const sl=document.createElement('div');sl.className='slots';
