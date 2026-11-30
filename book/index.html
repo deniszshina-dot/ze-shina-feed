@@ -215,6 +215,8 @@ const MONS=['січ','лют','бер','кві','тра','чер','лип','се
 const MON=['січня','лютого','березня','квітня','травня','червня','липня','серпня','вересня','жовтня','листопада','грудня'];
 const S={step:0,svc:null,keep:false,note:'',rad:'',rf:false,day:0,time:null,tyres:null,plate:'',car:'',phone:''};
 const days=[];{let d=new Date();d.setHours(0,0,0,0);while(days.length<60){days.push(new Date(d));d.setDate(d.getDate()+1);}}
+let FREE=null;
+function isFull(d){if(d.getDay()===0)return true;if(!FREE)return false;const v=FREE[iso(d)];return v===0||v===-1;}
 const $=s=>document.querySelector(s);
 const PRT=[
  {n:'Легкове',d:'',r:[[13,300,300,400,500,900,1100],[14,300,300,400,500,900,1100],[15,400,300,400,500,1000,1200],[16,400,400,400,600,1000,1200],[17,400,400,400,700,1300,1500],[18,400,400,500,700,1300,1500],[19,500,400,600,800,1500,1700],[20,500,400,600,800,1600,1800],[21,600,500,700,1000,1800,2000],[22,600,500,700,1100,1900,2100],[23,600,500,800,1200,2000,2200]]},
@@ -305,13 +307,14 @@ function render(){
   b.insertAdjacentHTML('beforeend','<div class="mon"><span>'+MONN[cur.getMonth()]+' '+cur.getFullYear()+'</span><label class="pick">📅 Інша дата<input type="date" id="dpick"></label></div>');
   const dp=$('#dpick');
   dp.min=iso(days[0]);dp.max=iso(days[days.length-1]);dp.value=iso(cur);
-  dp.onchange=()=>{const i=days.findIndex(d=>iso(d)===dp.value);if(i<0)return;if(days[i].getDay()===0){$('#hint').textContent='Неділя — вихідний, оберіть інший день';dp.value=iso(cur);return;}S.day=i;S.time=null;render();};
+  dp.onchange=()=>{const i=days.findIndex(d=>iso(d)===dp.value);if(i<0)return;if(days[i].getDay()===0){$('#hint').textContent='Неділя — вихідний, оберіть інший день';dp.value=iso(cur);return;}if(isFull(days[i])){$('#hint').textContent='На цей день вільних місць немає, оберіть інший';dp.value=iso(cur);return;}S.day=i;S.time=null;render();};
   const dd=document.createElement('div');dd.className='days';
-  days.forEach((d,i)=>{const closed=d.getDay()===0;const el=document.createElement('button');el.type='button';el.className='day'+(S.day===i?' sel':'')+(closed?' off':'');
-   el.innerHTML='<span>'+DOW[d.getDay()]+'</span><b>'+d.getDate()+'</b><span style="font-size:13px;opacity:.7">'+MONS[d.getMonth()]+'</span>';el.disabled=closed;el.onclick=()=>{S.day=i;S.time=null;render();};dd.appendChild(el);});
+  days.forEach((d,i)=>{const closed=d.getDay()===0,full=!closed&&isFull(d);const el=document.createElement('button');el.type='button';el.className='day'+(S.day===i?' sel':'')+(closed||full?' off':'');
+   el.innerHTML='<span>'+DOW[d.getDay()]+'</span><b>'+d.getDate()+'</b><span style="font-size:13px;opacity:.7">'+(full?'зайнято':MONS[d.getMonth()])+'</span>';el.disabled=closed||full;el.onclick=()=>{S.day=i;S.time=null;render();};dd.appendChild(el);});
   b.appendChild(dd);
   const se=dd.children[S.day];if(se)dd.scrollLeft=Math.max(0,se.offsetLeft-dd.offsetLeft-58);
   if(days[S.day].getDay()===0){S.day=Math.min(days.length-1,S.day+1);return render();}
+  if(isFull(days[S.day])){const k=days.findIndex((d,i)=>i>S.day&&!isFull(d));if(k>=0){S.day=k;S.time=null;return render();}}
   const sat=days[S.day].getDay()===6;
   b.insertAdjacentHTML('beforeend','<div class="row small"><span>2 машини на годину</span><span>'+(sat?'субота: останній запис 14:00':'неділя — вихідний')+'</span></div>');
   const sl=document.createElement('div');sl.className='slots';
@@ -374,6 +377,7 @@ $('#next').onclick=()=>{
 };
 $('#back').onclick=()=>{if(S.step===0||S.step===3)go('links');else{S.step--;render();}};
 fetch(API+'?cfg=1').then(r=>r.json()).then(j=>{BOT=j.bot||'';showMine();}).catch(()=>{});
+fetch(API+'?free=1').then(r=>r.json()).then(j=>{FREE=j.days||null;if(S.step===0&&$('#dpick'))render();}).catch(()=>{});
 (function(){const q=new URLSearchParams(location.search);
  const pl=q.get('p');if(pl&&plateOk(pl)){S.plate=fmtPlate(pl);const k=normPlate(pl);const el=document.getElementById('inv');
   el.innerHTML='<div class="mycard"><div><b>Вітаємо!</b> Авто '+S.plate+' — оберіть зручний час, номер уже підставили.</div></div>';
