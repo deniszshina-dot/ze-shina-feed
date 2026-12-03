@@ -4,7 +4,8 @@
 //
 // Як працює:
 //  • клієнтам, які підключили бота при записі (є tg_клієнт), бот сам надсилає повідомлення через 2 години після часу запису;
-//  • о 17:00 у чат «Монтаж» — список сьогоднішніх клієнтів без Telegram (телефон + Viber) і текст, щоб переслати вручну.
+//  • о 17:00 у чат «Монтаж» — список сьогоднішніх клієнтів без Telegram: телефон і посилання WhatsApp з уже вписаним текстом
+//    (натиснув → відкрився чат з клієнтом → «Надіслати»).
 // Просимо всіх, хто приїхав (не лише задоволених), і нічого не обіцяємо за відгук — так вимагає Google.
 // Одного клієнта (за телефоном) просимо не частіше ніж раз на 180 днів.
 //
@@ -56,13 +57,12 @@ function vidguk() {
       var r = v[i], d = digits9_(r[C.phone]);
       var ph = '0' + d.slice(0, 2) + '-' + d.slice(2);   // формат 1С: 067-1234567
       return r[C.time] + '  ' + esc_(r[C.plate] || '') + (r[C.car] ? ' · ' + esc_(String(r[C.car]).slice(0, 40)) : '') +
-             '\n        ' + ph + ' · <a href="https://viber.click/380' + d + '">Viber</a>';
+             '\n        ' + ph + ' · <a href="https://wa.me/380' + d + '?text=' + encodeURIComponent(REVIEW_TEXT) + '">WhatsApp ➜ надіслати</a>';
     });
     var ok = tg_('sendMessage', { chat_id: chatId_(), parse_mode: 'HTML', disable_web_page_preview: true,
       text: '⭐ Попросити відгук у Google (сьогодні були, Telegram-бота не підключили):\n\n' + lines.join('\n') +
-            '\n\nТекст для Viber — наступним повідомленням, його можна переслати або скопіювати.' });
+            '\n\nНатисніть «WhatsApp» — відкриється чат з клієнтом, текст уже вписано, лишиться «Надіслати».' });
     if (ok && ok.ok) {
-      tg_('sendMessage', { chat_id: chatId_(), text: REVIEW_TEXT, disable_web_page_preview: true });
       manual.forEach(function (i) { sh.getRange(i + 1, REVIEW_COL).setValue('у списку ' + Utilities.formatDate(new Date(), TZ, 'dd.MM')); });
     }
   }
