@@ -1,6 +1,6 @@
 // ZE-Shina: прохання про відгук у Google після шиномонтажу.
 // Окремий файл у тому самому проєкті Apps Script, що й backend.gs: нічого в записі не змінює, лише читає таблицю «Записи»
-// і пише позначку в стовпчик «відгук» (16-й).
+// і пише позначку в стовпчик «відгук» (додається в кінець таблиці).
 //
 // Як працює:
 //  • клієнтам, які підключили бота при записі (є tg_клієнт), бот сам надсилає повідомлення через 2 години після часу запису;
@@ -60,8 +60,8 @@ function tgName_(chat) {
   return r && r.ok ? String(r.result.first_name || '').split(/\s+/)[0] : '';
 }
 
-var REVIEW_COL = 16;          // стовпчик «відгук» у таблиці «Записи»
-var NAME_COL = 17;            // стовпчик «ім'я» (клієнт вказує на сторінці запису, необов'язково)
+// Стовпчики «відгук» і «ім'я» шукаються за назвою в першому рядку «Записи»; якщо їх немає — додаються в кінець
+// (16-й, P, уже зайнятий «хоче раніше», тому номери не фіксуємо).
 var REVIEW_DELAY_MIN = 120;   // через скільки хвилин після часу запису писати клієнту
 var REVIEW_LIST_HOUR = 17;    // коли надсилати список у «Монтаж»
 var REVIEW_REPEAT_DAYS = 180;
@@ -72,16 +72,28 @@ function vidgukSetup() {
   vidgukHead_();
 }
 
+function colOf_(sh, title) {
+  var h = sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), 1)).getDisplayValues()[0];
+  var i = h.indexOf(title);
+  if (i < 0) { i = h.length; sh.getRange(1, i + 1).setValue(title); }
+  return i + 1;
+}
+
 function vidgukHead_() {
   var sh = bookSheet_();
-  if (!sh.getRange(1, REVIEW_COL).getDisplayValue()) sh.getRange(1, REVIEW_COL).setValue('відгук');
-  if (!sh.getRange(1, NAME_COL).getDisplayValue()) sh.getRange(1, NAME_COL).setValue("ім'я");
-  return sh;
+  return { sh: sh, rev: colOf_(sh, 'відгук'), name: colOf_(sh, "ім'я") };
+}
+
+// Викликається з book_ (backend): зберігає ім'я з форми запису і повертає його (або '').
+function saveName_(sh, row, raw) {
+  var n = cleanName_(raw);
+  if (n) sh.getRange(row, colOf_(sh, "ім'я")).setValue(n);
+  return n;
 }
 
 // Щогодини: авто-повідомлення в Telegram і (о 17:00) список для ручної відправки.
 function vidguk() {
-  var sh = vidgukHead_();
+  var hd = vidgukHead_(), sh = hd.sh, REVIEW_COL = hd.rev, NAME_COL = hd.name;
   var v = sh.getDataRange().getDisplayValues();
   var today = todayYmd_(), now = nowMin_(), hour = Number(Utilities.formatDate(new Date(), TZ, 'H'));
   var manual = [];
@@ -91,7 +103,7 @@ function vidguk() {
     if (cancelled_(r[C.status]) || /не приїхав/.test(r[C.status])) continue;
     var t = String(r[C.time]).split(':');
     if (Number(t[0]) * 60 + Number(t[1] || 0) + REVIEW_DELAY_MIN > now) continue;   // монтаж ще не закінчився
-    if (askedRecently_(v, i)) { sh.getRange(i + 1, REVIEW_COL).setValue('вже просили'); continue; }
+    if (askedRecently_(v, i, REVIEW_COL)) { sh.getRange(i + 1, REVIEW_COL).setValue('вже просили'); continue; }
     if (r[C.client]) {
       var res = tg_('sendMessage', { chat_id: r[C.client], text: reviewText_(r[NAME_COL - 1] || tgName_(r[C.client])), disable_web_page_preview: true });
       if (res && res.ok) { sh.getRange(i + 1, REVIEW_COL).setValue('tg ' + Utilities.formatDate(new Date(), TZ, 'dd.MM')); continue; }
@@ -114,7 +126,7 @@ function vidguk() {
   }
 }
 
-function askedRecently_(v, i) {
+function askedRecently_(v, i, REVIEW_COL) {
   var d = digits9_(v[i][C.phone]);
   if (d.length !== 9) return false;
   var from = addDays_(todayYmd_(), -REVIEW_REPEAT_DAYS);

@@ -197,7 +197,7 @@ function book_(b) {
     var tyres = TYRES[b.tyres] || String(b.tyres || '').slice(0, 60);
     var car = String(b.car || '').slice(0, 120);
     sh.appendRow([id, Utilities.formatDate(new Date(), TZ, 'dd.MM.yyyy HH:mm'), b.date, t, plateF, car, phoneF, services, tyres, b.source, 'нова', stTxt, '', '', '']);
-    var row = sh.getLastRow(); var name = typeof cleanName_ === 'function' ? cleanName_(b.name) : ''; if (name) sh.getRange(row, 17).setValue(name);
+    var row = sh.getLastRow(); var name = typeof saveName_ === 'function' ? saveName_(sh, row, b.name) : '';
     var left = PER_HOUR - (busy[t] || 0) - 1;
     var msg = tg_('sendMessage', {
       chat_id: chatId_(), parse_mode: 'HTML',
