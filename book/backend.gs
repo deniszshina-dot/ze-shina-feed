@@ -31,7 +31,7 @@ function doPost(e) {
   if (!throttle_('post', 30)) return out_({ ok: false, error: 'busy' });
   if (d.action === 'book') {
     var r = book_({ date: d.date, time: d.time, plate: d.plate, car: d.car, phone: d.phone,
-                    services: d.services, tyres: d.tyres, source: 'сайт' });
+                    services: d.services, tyres: d.tyres, source: 'сайт', name: d.name });
     if (r.ok) r.bot = botName_();
     return out_(r);
   }
@@ -197,12 +197,12 @@ function book_(b) {
     var tyres = TYRES[b.tyres] || String(b.tyres || '').slice(0, 60);
     var car = String(b.car || '').slice(0, 120);
     sh.appendRow([id, Utilities.formatDate(new Date(), TZ, 'dd.MM.yyyy HH:mm'), b.date, t, plateF, car, phoneF, services, tyres, b.source, 'нова', stTxt, '', '', '']);
-    var row = sh.getLastRow();
+    var row = sh.getLastRow(); var name = typeof cleanName_ === 'function' ? cleanName_(b.name) : ''; if (name) sh.getRange(row, 17).setValue(name);
     var left = PER_HOUR - (busy[t] || 0) - 1;
     var msg = tg_('sendMessage', {
       chat_id: chatId_(), parse_mode: 'HTML',
       text: '🆕 <b>Новий запис</b> (' + esc_(b.source) + ')\n' + niceDate_(b.date) + ' · <b>' + t + '</b> (вільних місць на цю годину: ' + left + ')\n\n' +
-            '🚗 <b>' + (plateF || 'без номера') + '</b>' + (car ? ' · ' + esc_(car) : '') + '\n' +
+            (name ? '👤 ' + esc_(name) + '\n' : '') + '🚗 <b>' + (plateF || 'без номера') + '</b>' + (car ? ' · ' + esc_(car) : '') + '\n' +
             (phoneF ? '📞 ' + phoneF + '\n' : '') +
             (services ? '🔧 ' + esc_(services) + '\n' : '') +
             '📦 Шини: ' + esc_(tyres) + (stTxt ? '\n🗄 На зберіганні: ' + esc_(stTxt) : '') +

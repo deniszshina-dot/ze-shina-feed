@@ -48,6 +48,12 @@ function vocative_(raw) {
   return '';
 }
 
+// Ім'я з форми запису: лише літери, апостроф і дефіс, перше слово, з великої літери.
+function cleanName_(s) {
+  var n = String(s || '').trim().split(/\s+/)[0].replace(/[^A-Za-zА-ЩЬЮЯҐЄІЇа-щьюяґєіїЁёЫыЭэЪъ'’-]/g, '').slice(0, 30);
+  return n ? n.charAt(0).toUpperCase() + n.slice(1).toLowerCase() : '';
+}
+
 // Ім'я з Telegram-профілю клієнта (те, що він сам вказав).
 function tgName_(chat) {
   var r = tg_('getChat', { chat_id: chat });
@@ -55,6 +61,7 @@ function tgName_(chat) {
 }
 
 var REVIEW_COL = 16;          // стовпчик «відгук» у таблиці «Записи»
+var NAME_COL = 17;            // стовпчик «ім'я» (клієнт вказує на сторінці запису, необов'язково)
 var REVIEW_DELAY_MIN = 120;   // через скільки хвилин після часу запису писати клієнту
 var REVIEW_LIST_HOUR = 17;    // коли надсилати список у «Монтаж»
 var REVIEW_REPEAT_DAYS = 180;
@@ -68,6 +75,7 @@ function vidgukSetup() {
 function vidgukHead_() {
   var sh = bookSheet_();
   if (!sh.getRange(1, REVIEW_COL).getDisplayValue()) sh.getRange(1, REVIEW_COL).setValue('відгук');
+  if (!sh.getRange(1, NAME_COL).getDisplayValue()) sh.getRange(1, NAME_COL).setValue("ім'я");
   return sh;
 }
 
@@ -85,7 +93,7 @@ function vidguk() {
     if (Number(t[0]) * 60 + Number(t[1] || 0) + REVIEW_DELAY_MIN > now) continue;   // монтаж ще не закінчився
     if (askedRecently_(v, i)) { sh.getRange(i + 1, REVIEW_COL).setValue('вже просили'); continue; }
     if (r[C.client]) {
-      var res = tg_('sendMessage', { chat_id: r[C.client], text: reviewText_(tgName_(r[C.client])), disable_web_page_preview: true });
+      var res = tg_('sendMessage', { chat_id: r[C.client], text: reviewText_(r[NAME_COL - 1] || tgName_(r[C.client])), disable_web_page_preview: true });
       if (res && res.ok) { sh.getRange(i + 1, REVIEW_COL).setValue('tg ' + Utilities.formatDate(new Date(), TZ, 'dd.MM')); continue; }
     }
     if (hour >= REVIEW_LIST_HOUR && digits9_(r[C.phone]).length === 9) manual.push(i);
@@ -95,7 +103,7 @@ function vidguk() {
       var r = v[i], d = digits9_(r[C.phone]);
       var ph = '0' + d.slice(0, 2) + '-' + d.slice(2);   // формат 1С: 067-1234567
       return r[C.time] + '  ' + esc_(r[C.plate] || '') + (r[C.car] ? ' · ' + esc_(String(r[C.car]).slice(0, 40)) : '') +
-             '\n        ' + ph + ' · <a href="https://wa.me/380' + d + '?text=' + encodeURIComponent(REVIEW_TEXT) + '">WhatsApp ➜ надіслати</a>';
+             '\n        ' + ph + ' · <a href="https://wa.me/380' + d + '?text=' + encodeURIComponent(reviewText_(r[NAME_COL - 1])) + '">WhatsApp ➜ надіслати</a>';
     });
     var ok = tg_('sendMessage', { chat_id: chatId_(), parse_mode: 'HTML', disable_web_page_preview: true,
       text: '⭐ Попросити відгук у Google (сьогодні були, Telegram-бота не підключили):\n\n' + lines.join('\n') +
